@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'app/tracking_bootstrap.dart';
-import 'features/tracking/presentation/citizen_location_access.dart';
 
 void main() {
   const mode = String.fromEnvironment('MAYPI_MODE', defaultValue: 'citizen');
-  const app = TrackingBootstrap(mode: mode);
-  runApp(mode == 'operator' ? app : CitizenLocationAccess(child: app));
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  runApp(
+    TrackingBootstrap(
+      mode: mode,
+      firstFrame: binding.waitUntilFirstFrameRasterized,
+    ),
+  );
 }

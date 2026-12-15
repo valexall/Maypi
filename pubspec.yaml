@@ -69,6 +69,12 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  fonts:
+    - family: MaypiPoppins
+      fonts:
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700
+
   assets:
     - assets/map/abancay_streets.json
     - assets/images/maypi_escudo_abancay.png

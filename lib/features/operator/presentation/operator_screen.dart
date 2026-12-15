@@ -29,11 +29,13 @@ class OperatorScreen extends StatefulWidget {
     super.key,
     required this.auth,
     required this.store,
+    this.previewEnabled = true,
     this.createTracking = OperatorTracking.new,
   });
 
   final GoTrueClient auth;
   final SupabaseRouteStore store;
+  final bool previewEnabled;
   final OperatorTracking Function(RoutePublisher store, String uid)
   createTracking;
 
@@ -64,9 +66,23 @@ class _OperatorScreenState extends State<OperatorScreen> {
     if (user != null) unawaited(_authenticate(existing: user));
   }
 
+  @override
+  void didUpdateWidget(OperatorScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.previewEnabled && widget.previewEnabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            WidgetsBinding.instance.lifecycleState ==
+                AppLifecycleState.resumed) {
+          _showPreview();
+        }
+      });
+    }
+  }
+
   void _showPreview() {
     final tracking = _tracking;
-    if (tracking == null || _signingOut) return;
+    if (!widget.previewEnabled || tracking == null || _signingOut) return;
     tracking.setPreviewVisible(true, requestPermission: !_previewOpened);
     _previewOpened = true;
   }

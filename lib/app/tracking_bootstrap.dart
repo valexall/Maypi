@@ -7,15 +7,18 @@ import '../features/map/views/citizen_map_screen.dart';
 import '../features/operator/presentation/operator_screen.dart';
 import '../features/proximity/services/android_proximity_push.dart';
 import '../features/proximity/services/proximity_alerts.dart';
+import '../features/tracking/presentation/citizen_location_access.dart';
 import '../features/tracking/services/citizen_tracking.dart';
 import '../features/tracking/services/supabase_route_store.dart';
 import 'app.dart';
 import 'citizen_entry.dart';
+import 'launch/launch_overlay.dart';
 
 class TrackingBootstrap extends StatefulWidget {
-  const TrackingBootstrap({super.key, required this.mode});
+  const TrackingBootstrap({super.key, required this.mode, this.firstFrame});
 
   final String mode;
+  final Future<void>? firstFrame;
 
   @override
   State<TrackingBootstrap> createState() => _TrackingBootstrapState();
@@ -31,8 +34,14 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
   ProximityAlerts? _proximity;
   late final AppLifecycleListener _lifecycle;
   final _navigator = GlobalKey<NavigatorState>();
+  final _welcomeCrest = GlobalKey();
   bool _openingAlertMap = false;
-  Widget? _entry;
+  Widget Function()? _entry;
+  bool _citizenReady = false;
+  bool _launchDone = false;
+
+  void _onCitizenReady() => setState(() => _citizenReady = true);
+  void _finishLaunch() => setState(() => _launchDone = true);
   String? _error;
   bool _busy = false;
 
@@ -58,6 +67,7 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
       try {
         final navigator = _navigator.currentState;
         if (!mounted || navigator == null) return;
+        if (!_launchDone) _finishLaunch();
         await navigator.push<void>(
           MaterialPageRoute<void>(
             builder: (_) => const CitizenMapScreen(focusTruck: true),
@@ -81,7 +91,8 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
         throw const FormatException('MAYPI_MODE debe ser citizen u operator.');
       }
       if (widget.mode == 'citizen' && _url.isEmpty && _publishableKey.isEmpty) {
-        _entry = const CitizenEntry();
+        _entry = () =>
+            CitizenEntry(onReady: _onCitizenReady, crestKey: _welcomeCrest);
         return;
       }
       final url = Uri.tryParse(_url);
@@ -107,9 +118,15 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
       final store = SupabaseRouteStore(app.client);
       if (!mounted) return;
       if (widget.mode == 'operator') {
-        _entry = OperatorScreen(auth: auth, store: store);
+        _entry = () => OperatorScreen(
+          auth: auth,
+          store: store,
+          previewEnabled: _launchDone,
+        );
       } else {
-        _entry = CitizenEntry(
+        _entry = () => CitizenEntry(
+          crestKey: _welcomeCrest,
+          onReady: _onCitizenReady,
           operatorBuilder: (_) => const _OperatorSession(
             url: _url,
             publishableKey: _publishableKey,
@@ -148,10 +165,33 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
 
   @override
   Widget build(BuildContext context) {
+    final ready =
+        _error != null ||
+        (_entry != null && (widget.mode == 'operator' || _citizenReady));
+    return Stack(
+      alignment: Alignment.center,
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(excluding: !_launchDone, child: _buildApp()),
+        if (!_launchDone)
+          LaunchOverlay(
+            ready: ready,
+            welcomeCrest: _welcomeCrest,
+            firstFrame: widget.firstFrame,
+            onFinished: _finishLaunch,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildApp() {
     final tracking = _tracking;
     final entry = _entry;
     if (entry != null) {
-      Widget app = MaypiApp(entry: entry, navigatorKey: _navigator);
+      Widget app = MaypiApp(entry: entry(), navigatorKey: _navigator);
+      if (widget.mode == 'citizen') {
+        app = CitizenLocationAccess(enabled: _launchDone, child: app);
+      }
       if (_proximity case final proximity?) {
         app = ProximityScope(alerts: proximity, child: app);
       }
@@ -159,6 +199,7 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
           ? app
           : TrackingScope(tracking: tracking, child: app);
     }
+    if (!_launchDone && _busy) return const SizedBox.expand();
     return MaypiApp(
       entry: Scaffold(
         body: Center(

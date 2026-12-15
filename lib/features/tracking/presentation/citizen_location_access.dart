@@ -10,11 +10,13 @@ class CitizenLocationAccess extends StatefulWidget {
   const CitizenLocationAccess({
     super.key,
     required this.child,
+    this.enabled = true,
     this.readPosition = readCitizenLocation,
     this.resolveAddress = resolveCitizenAddress,
   });
 
   final Widget child;
+  final bool enabled;
   final ReadCitizenPosition readPosition;
   final ResolveCitizenAddress resolveAddress;
 
@@ -38,8 +40,19 @@ class _CitizenLocationAccessState extends State<CitizenLocationAccess> {
       resolveAddress: widget.resolveAddress,
     );
     _lifecycle = AppLifecycleListener(onResume: _onResume);
+    if (widget.enabled) _scheduleStart();
+  }
+
+  @override
+  void didUpdateWidget(CitizenLocationAccess oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.enabled && !oldWidget.enabled) _scheduleStart();
+  }
+
+  void _scheduleStart() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted &&
+          widget.enabled &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         _start();
       }
@@ -53,6 +66,7 @@ class _CitizenLocationAccessState extends State<CitizenLocationAccess> {
   }
 
   void _onResume() {
+    if (!widget.enabled) return;
     if (_started) {
       unawaited(_location.locate(requestPermission: false));
     } else {

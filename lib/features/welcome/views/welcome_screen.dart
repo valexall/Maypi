@@ -44,10 +44,12 @@ class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({
     super.key,
     required this.onStart,
+    this.crestKey,
     this.completing = false,
   });
 
   final VoidCallback onStart;
+  final Key? crestKey;
   final bool completing;
 
   @override
@@ -124,6 +126,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       children: [
                         for (final slide in _WelcomeSlide.values)
                           _WelcomePage(
+                            crestKey: slide.isIntroduction
+                                ? widget.crestKey
+                                : null,
                             slide: slide,
                             width: width,
                             height: height,
@@ -167,11 +172,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
 class _WelcomePage extends StatelessWidget {
   const _WelcomePage({
+    required this.crestKey,
     required this.slide,
     required this.width,
     required this.height,
   });
 
+  final Key? crestKey;
   final _WelcomeSlide slide;
   final double width;
   final double height;
@@ -196,6 +203,7 @@ class _WelcomePage extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(width * 0.045, topSpace, width * 0.045, 0),
       child: Center(
         child: _WelcomeCopy(
+          crestKey: crestKey,
           slide: slide,
           width: width,
           artworkWidth: artworkWidth,
@@ -208,12 +216,14 @@ class _WelcomePage extends StatelessWidget {
 
 class _WelcomeCopy extends StatelessWidget {
   const _WelcomeCopy({
+    required this.crestKey,
     required this.slide,
     required this.width,
     required this.artworkWidth,
     required this.artworkHeight,
   });
 
+  final Key? crestKey;
   final _WelcomeSlide slide;
   final double width;
   final double artworkWidth;
@@ -239,6 +249,7 @@ class _WelcomeCopy extends StatelessWidget {
       children: [
         Image.asset(
           'assets/images/${slide.asset}.png',
+          key: crestKey,
           width: artworkWidth,
           height: artworkHeight,
           alignment: Alignment.bottomCenter,
