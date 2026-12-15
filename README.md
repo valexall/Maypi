@@ -1,6 +1,6 @@
 # Maypi
 
-Prototipo independiente de seguimiento ciudadano en Abancay. `flutter run` abre la demostración local con datos de muestra.
+Prototipo independiente de seguimiento ciudadano en Abancay. `flutter run` abre la vista ciudadana con el mapa de OpenStreetMap y permite mostrar la ubicación del teléfono. El seguimiento del camión y el acceso de conductor requieren configurar Supabase.
 
 ## Configurar Supabase para la prueba
 
@@ -38,15 +38,15 @@ flutter run -d <android-receptor> --dart-define-from-file=maypi.dev.local.json -
 ```
 
 1. Al abrir Maypi en el receptor, conceder el permiso de ubicación para mostrar «Mi ubicación». Se admite ubicación aproximada. Completar la bienvenida una vez y abrir «En vivo».
-2. En el emisor, abrir el menú junto a la campana en Inicio y elegir «Modo conductor». Ingresar con la cuenta habilitada, conceder ubicación precisa y notificaciones, y tocar «Iniciar recorrido». Al volver a entrar desde el menú se vuelve a solicitar la cuenta.
+2. En el emisor, abrir el menú junto a la campana en Inicio y elegir «Modo conductor». Ingresar con la cuenta habilitada y conceder ubicación precisa. Comprobar que el emisor muestra su propia posición y que el receptor todavía muestra «Sin recorrido activo». Tocar «Iniciar recorrido», conceder notificaciones si Android las solicita y esperar una posición nueva. El marcador aparece en el receptor cuando Supabase confirma el inicio.
 3. Caminar con el emisor y comprobar que el receptor actualiza el marcador y la trayectoria. Bloquear la pantalla del emisor y comprobar que llegan más posiciones.
 4. Cortar y restablecer internet en el emisor. Verificar que se envían los puntos pendientes en orden. Al finalizar, el ciudadano debe ver «Sin recorrido activo». Si se finaliza sin internet, la captura se detiene y el cierre se confirma al reconectar. «Cerrar recorrido anterior» permite limpiar un viaje del mismo operador si Android detuvo el proceso.
 
-Maypi comparte la ubicación del teléfono operador durante un recorrido activo y borra los puntos al cerrar. La cola de puntos existe en memoria durante la ejecución y admite hasta 720 muestras. Al finalizar durante un corte, se descarta la cola local. Si ya había un envío en curso, Supabase puede confirmarlo antes de procesar el cierre.
+La posición que ve el conductor antes de iniciar se usa para su mapa local. Maypi comparte la ubicación del teléfono operador durante el recorrido activo y borra los puntos al cerrar. La cola de puntos existe en memoria durante la ejecución y admite hasta 720 muestras. Al finalizar durante un corte, se descarta la cola local. Si ya había un envío en curso, Supabase puede confirmarlo antes de procesar el cierre.
 
 Para un emisor dedicado sigue disponible `--dart-define=MAYPI_MODE=operator`, que abre directamente el ingreso de conductor.
 
-Maypi usa las coordenadas ciudadanas para mostrar «Usted está aquí» en el mapa, también en la demostración. Android puede consultar su servicio de direcciones para mostrar la calle en Inicio. Si falta la calle, Maypi puede mostrar una vía cercana en Abancay o Tamburco con un extracto local de OpenStreetMap. Maypi no guarda la ubicación ciudadana en Supabase. Si se deniega el permiso, el mapa del camión sigue disponible. Desde Inicio o el control «Usar mi ubicación» se puede volver a intentar.
+Maypi usa las coordenadas ciudadanas para mostrar «Usted está aquí» en el mapa. Android puede consultar su servicio de direcciones para mostrar la calle en Inicio. Si falta la calle, Maypi puede mostrar una vía cercana en Abancay o Tamburco con un extracto local de OpenStreetMap. Maypi no guarda la ubicación ciudadana en Supabase. Si se deniega el permiso, el mapa del camión sigue disponible. Desde Inicio o el control «Usar mi ubicación» se puede volver a intentar.
 
 ### Calles de respaldo
 

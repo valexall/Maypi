@@ -115,7 +115,7 @@ class RouteSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final status = tracking?.status ?? TrackingStatus.active;
+    final status = tracking?.status ?? TrackingStatus.unavailable;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -148,9 +148,7 @@ class RouteSummaryCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        tracking == null
-                            ? 'Ubicación de demostración'
-                            : status.label,
+                        status.label,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: AppColors.muted,
                         ),
@@ -158,24 +156,6 @@ class RouteSummaryCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (tracking == null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.gpsGreen.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      'En ruta',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.gpsGreen,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
               ],
             ),
             const Padding(
@@ -192,8 +172,7 @@ class RouteSummaryCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    tracking?.detail ??
-                        'Prototipo independiente · recorrido de muestra',
+                    tracking?.detail ?? 'Sin posición del camión.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.muted,
                     ),

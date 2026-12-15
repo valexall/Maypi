@@ -118,7 +118,7 @@ class SupabaseRouteStore implements RoutePublisher {
                 .eq('route_id', id)
                 .gt('sequence', points.length)
                 .lte('sequence', lastSequence)
-                .order('sequence')
+                .order('sequence', ascending: true)
                 .limit(_pageSize)
                 .timeout(_timeout);
             if (generation != _generation) return;
@@ -134,7 +134,6 @@ class SupabaseRouteStore implements RoutePublisher {
           route = ActiveRoute(
             id: id,
             ownerUid: state['operator_id'] as String,
-            source: RouteSource.gps,
             points: points,
           );
         }

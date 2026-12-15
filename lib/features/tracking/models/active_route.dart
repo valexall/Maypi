@@ -1,7 +1,5 @@
 import 'package:latlong2/latlong.dart';
 
-enum RouteSource { gps, demo }
-
 class RoutePoint {
   const RoutePoint(this.position, this.capturedAt);
 
@@ -35,7 +33,6 @@ class ActiveRoute {
   ActiveRoute({
     required this.id,
     required this.ownerUid,
-    required this.source,
     required Iterable<RoutePoint> points,
   }) : points = List.unmodifiable(points) {
     if (this.points.isEmpty) {
@@ -45,7 +42,6 @@ class ActiveRoute {
 
   final String id;
   final String ownerUid;
-  final RouteSource source;
   final List<RoutePoint> points;
 
   RoutePoint get latest => points.last;

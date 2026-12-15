@@ -7,7 +7,7 @@ import '../../tracking/presentation/citizen_location_access.dart';
 import '../../tracking/presentation/location_prompt.dart';
 import '../../tracking/services/citizen_location.dart';
 import '../../tracking/services/citizen_tracking.dart';
-import '../viewmodels/citizen_map_view_model.dart';
+import '../models/map_defaults.dart';
 import 'widgets/citizen_map_overlays.dart';
 
 class CitizenMapScreen extends StatefulWidget {
@@ -21,18 +21,11 @@ class _CitizenMapScreenState extends State<CitizenMapScreen> {
   static const _initialZoom = 15.0;
 
   final _mapController = MapController();
-  late final CitizenMapViewModel _viewModel;
   CitizenTracking? _tracking;
   CitizenLocation? _location;
   bool _mapReady = false;
   bool _centeredOnCitizen = false;
   String? _centeredRouteId;
-
-  @override
-  void initState() {
-    super.initState();
-    _viewModel = CitizenMapViewModel();
-  }
 
   @override
   void didChangeDependencies() {
@@ -44,113 +37,104 @@ class _CitizenMapScreenState extends State<CitizenMapScreen> {
 
   @override
   void dispose() {
-    _viewModel.dispose();
     _mapController.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: ListenableBuilder(
-      listenable: _viewModel,
-      builder: (context, _) {
-        final mapData = _viewModel.mapData;
-        final tracking = _tracking;
-        final activeRoute = tracking?.route;
-        final truck = tracking == null
-            ? mapData.truckPosition
-            : activeRoute?.latest.position;
-        final location = _location;
-        final citizen = location?.position;
-        final route = tracking == null
-            ? mapData.route
-            : activeRoute?.points.map((point) => point.position).toList() ??
-                  const <LatLng>[];
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter:
-                      citizen ?? activeRoute?.latest.position ?? mapData.center,
-                  initialZoom: _initialZoom,
-                  minZoom: 12,
-                  maxZoom: 19,
-                  onMapReady: () {
-                    _mapReady = true;
-                    _centerOnNewData();
-                  },
+  Widget build(BuildContext context) {
+    final tracking = _tracking;
+    final activeRoute = tracking?.route;
+    final truck = activeRoute?.latest.position;
+    final location = _location;
+    final citizen = location?.position;
+    final route =
+        activeRoute?.points.map((point) => point.position).toList() ??
+        const <LatLng>[];
+    return Scaffold(
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter:
+                    citizen ?? activeRoute?.latest.position ?? abancayMapCenter,
+                initialZoom: _initialZoom,
+                minZoom: 12,
+                maxZoom: 19,
+                onMapReady: () {
+                  _mapReady = true;
+                  _centerOnNewData();
+                },
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.example.maypi',
                 ),
+                PolylineLayer(
+                  polylines: [
+                    if (route.length > 1)
+                      Polyline(
+                        points: route,
+                        color: AppColors.gpsGreen,
+                        strokeWidth: 5,
+                        borderColor: Colors.white,
+                        borderStrokeWidth: 2,
+                      ),
+                  ],
+                ),
+                MarkerLayer(
+                  markers: [
+                    if (truck != null)
+                      Marker(
+                        point: truck,
+                        width: 122,
+                        height: 48,
+                        child: const TruckMarker(),
+                      ),
+                    if (citizen != null)
+                      Marker(
+                        point: citizen,
+                        width: CitizenMarker.width,
+                        height: CitizenMarker.height,
+                        alignment: Alignment.center,
+                        child: const CitizenMarker(),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Column(
                 children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.example.maypi',
+                  CitizenMapHeader(onRecenter: _recenter),
+                  const Spacer(),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: MapControls(
+                      onZoomIn: () => _zoom(1),
+                      onZoomOut: () => _zoom(-1),
+                      onRecenter: _recenter,
+                      onLocate: location == null
+                          ? null
+                          : () => _locate(location),
+                    ),
                   ),
-                  PolylineLayer(
-                    polylines: [
-                      if (route.length > 1)
-                        Polyline(
-                          points: route,
-                          color: AppColors.gpsGreen,
-                          strokeWidth: 5,
-                          borderColor: Colors.white,
-                          borderStrokeWidth: 2,
-                        ),
-                    ],
-                  ),
-                  MarkerLayer(
-                    markers: [
-                      if (truck != null)
-                        Marker(
-                          point: truck,
-                          width: 122,
-                          height: 48,
-                          child: const TruckMarker(),
-                        ),
-                      if (citizen != null)
-                        Marker(
-                          point: citizen,
-                          width: CitizenMarker.width,
-                          height: CitizenMarker.height,
-                          alignment: Alignment.center,
-                          child: const CitizenMarker(),
-                        ),
-                    ],
-                  ),
+                  const SizedBox(height: 16),
+                  RouteSummaryCard(tracking: tracking),
                 ],
               ),
             ),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: Column(
-                  children: [
-                    CitizenMapHeader(onRecenter: _recenter),
-                    const Spacer(),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: MapControls(
-                        onZoomIn: () => _zoom(1),
-                        onZoomOut: () => _zoom(-1),
-                        onRecenter: _recenter,
-                        onLocate: location == null
-                            ? null
-                            : () => _locate(location),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    RouteSummaryCard(tracking: tracking),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    ),
-  );
+          ),
+        ],
+      ),
+    );
+  }
 
   void _zoom(double by) {
     if (!_mapReady) return;
@@ -161,7 +145,7 @@ class _CitizenMapScreenState extends State<CitizenMapScreen> {
   void _recenter() {
     if (!_mapReady) return;
     _mapController.move(
-      _tracking?.route?.latest.position ?? _viewModel.mapData.center,
+      _tracking?.route?.latest.position ?? abancayMapCenter,
       _initialZoom,
     );
   }

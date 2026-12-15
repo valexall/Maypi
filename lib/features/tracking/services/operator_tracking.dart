@@ -15,8 +15,14 @@ class OperatorTracking extends ChangeNotifier {
     this.uid, {
     Future<void> Function()? prepare,
     Stream<RoutePoint> Function()? positions,
+    Future<void> Function({required bool requestPermission})? preparePreview,
+    Stream<RoutePoint> Function()? previewPositions,
   }) : _prepare = prepare ?? prepareOperatorLocation,
-       _positions = positions ?? operatorLocationStream {
+       _positions = positions ?? operatorLocationStream,
+       _preparePreview = preparePreview ?? prepareOperatorPreview,
+       _previewPositions =
+           previewPositions ??
+           (() => operatorLocationStream(publishing: false)) {
     _connectionSubscription = _store.connection.listen((value) {
       connected = value;
       if (value) _blocked = false;
@@ -26,20 +32,29 @@ class OperatorTracking extends ChangeNotifier {
     _routeSubscription = _store.routes.listen((value) {
       remoteRoute = value;
       routeLoaded = true;
+      if (error == _routeReadError) error = null;
       _report();
     }, onError: _feedError);
   }
 
   static const _maxBuffered = 720;
+  static const _routeReadError = 'No se pudo consultar el recorrido.';
   final RoutePublisher _store;
   final String uid;
   final Future<void> Function() _prepare;
   final Stream<RoutePoint> Function() _positions;
+  final Future<void> Function({required bool requestPermission})
+  _preparePreview;
+  final Stream<RoutePoint> Function() _previewPositions;
   final _buffer = Queue<(int, RoutePoint)>();
   late final StreamSubscription<bool> _connectionSubscription;
   late final StreamSubscription<ActiveRoute?> _routeSubscription;
   StreamSubscription<RoutePoint>? _locationSubscription;
+  StreamSubscription<RoutePoint>? _previewSubscription;
+  Future<void>? _previewStop;
+  Future<void>? _captureStop;
   Timer? _firstFixTimer;
+  Timer? _previewFixTimer;
   String? _routeId;
   bool _created = false;
   bool _startAttempted = false;
@@ -47,23 +62,30 @@ class OperatorTracking extends ChangeNotifier {
   bool _blocked = false;
   bool _disposed = false;
   bool _preparing = false;
+  bool _previewVisible = false;
+  bool _preparingPreview = false;
   int _sequence = 0;
   DateTime? _lastCapture;
+  DateTime? _startedAt;
 
   OperatorPhase phase = OperatorPhase.idle;
   ActiveRoute? remoteRoute;
+  RoutePoint? localPosition;
   bool connected = false;
   bool routeLoaded = false;
   DateTime? lastSent;
   int droppedPoints = 0;
   String? error;
   LocationIssue? locationIssue;
+  LocationIssue? previewIssue;
 
   int get pendingPoints => _buffer.length;
+  bool get routeReadFailed => error == _routeReadError;
   bool get canRetry => _blocked && connected && phase != OperatorPhase.idle;
   bool get canStart =>
       phase == OperatorPhase.idle &&
       !_preparing &&
+      !_preparingPreview &&
       connected &&
       routeLoaded &&
       remoteRoute == null;
@@ -71,39 +93,123 @@ class OperatorTracking extends ChangeNotifier {
   bool get canClosePrevious =>
       phase == OperatorPhase.idle && remoteRoute?.ownerUid == uid;
 
-  Future<void> prepareOnEntry() async {
-    if (_disposed || _preparing || phase != OperatorPhase.idle) return;
-    _preparing = true;
+  ActiveRoute? get publishedRoute {
+    final route = remoteRoute;
+    return _routeId != null && route?.id == _routeId && route?.ownerUid == uid
+        ? route
+        : null;
+  }
+
+  void setPreviewVisible(bool visible, {bool requestPermission = false}) {
+    if (_disposed) return;
+    _previewVisible = visible;
+    if (visible) {
+      unawaited(refreshPreview(requestPermission: requestPermission));
+    } else {
+      if (phase == OperatorPhase.idle) localPosition = null;
+      unawaited(_stopPreview());
+    }
+  }
+
+  Future<void> refreshPreview({bool requestPermission = true}) async {
+    if (!_canPreview || _preparingPreview || _previewSubscription != null) {
+      return;
+    }
+    _preparingPreview = true;
+    previewIssue = null;
     _report();
     try {
-      await _prepare();
+      await _previewStop;
+      await _captureStop;
+      if (!_canPreview) return;
+      await _preparePreview(requestPermission: requestPermission);
+      if (!_canPreview) return;
+      _previewSubscription = _previewPositions().listen(
+        (point) {
+          if (!_canPreview || !_isRecent(point)) return;
+          _previewFixTimer?.cancel();
+          _updateLocalPosition(point);
+          _report();
+        },
+        onError: (Object _) => _previewUnavailable(),
+        onDone: _previewUnavailable,
+      );
+      _previewFixTimer = Timer(
+        const Duration(seconds: 15),
+        _previewUnavailable,
+      );
     } on LocationIssue catch (issue) {
-      locationIssue = issue;
-      error = issue.message;
+      _previewUnavailable(issue);
     } catch (_) {
-      error = 'No se pudieron comprobar los permisos del operador.';
+      _previewUnavailable();
     } finally {
-      _preparing = false;
+      _preparingPreview = false;
       _report();
     }
   }
 
+  bool get _canPreview =>
+      !_disposed && _previewVisible && phase == OperatorPhase.idle;
+
+  static bool _isRecent(RoutePoint point) =>
+      DateTime.now().difference(point.capturedAt) <=
+      const Duration(seconds: 15);
+
+  void _updateLocalPosition(RoutePoint point) {
+    final previous = localPosition;
+    if (previous == null || !point.capturedAt.isBefore(previous.capturedAt)) {
+      localPosition = point;
+    }
+  }
+
+  void _previewUnavailable([LocationIssue? issue]) {
+    if (!_canPreview) return;
+    localPosition = null;
+    previewIssue =
+        issue ??
+        const LocationIssue(
+          'No se obtuvo tu posición GPS. Inténtalo nuevamente.',
+        );
+    unawaited(_stopPreview());
+    _report();
+  }
+
+  Future<void>? _stopPreview() {
+    _previewFixTimer?.cancel();
+    final subscription = _previewSubscription;
+    _previewSubscription = null;
+    if (subscription != null) _previewStop = subscription.cancel();
+    return _previewStop;
+  }
+
+  Future<void>? _stopCapture() {
+    final subscription = _locationSubscription;
+    _locationSubscription = null;
+    if (subscription != null) _captureStop = subscription.cancel();
+    return _captureStop;
+  }
+
   Future<void> start() async {
     if (!canStart || _disposed) return;
+    final startedAt = DateTime.now().toUtc();
     _preparing = true;
     error = null;
     locationIssue = null;
     lastSent = null;
     droppedPoints = 0;
+    _startedAt = startedAt;
     phase = OperatorPhase.locating;
     _report();
     try {
+      await _stopPreview();
+      if (_disposed || _startedAt != startedAt) return;
       await _prepare();
-      if (_disposed || phase != OperatorPhase.locating) return;
+      if (_disposed || _startedAt != startedAt) return;
       _routeId = _store.newRouteId();
       _locationSubscription = _positions().listen(
         _capture,
         onError: _locationError,
+        onDone: () => _locationError(StateError('Flujo GPS finalizado.')),
       );
       _firstFixTimer = Timer(const Duration(seconds: 40), () {
         if (_lastCapture != null) return;
@@ -112,10 +218,12 @@ class OperatorTracking extends ChangeNotifier {
         unawaited(finish());
       });
     } on LocationIssue catch (issue) {
+      if (_disposed || _startedAt != startedAt) return;
       locationIssue = issue;
       error = issue.message;
       _reset();
     } catch (_) {
+      if (_disposed || _startedAt != startedAt) return;
       error = 'No se pudo iniciar la captura GPS.';
       _reset();
     } finally {
@@ -125,18 +233,20 @@ class OperatorTracking extends ChangeNotifier {
   }
 
   void _capture(RoutePoint point) {
+    final startedAt = _startedAt;
     if (_disposed ||
+        startedAt == null ||
         (phase != OperatorPhase.locating && phase != OperatorPhase.sending)) {
       return;
     }
     final previous = _lastCapture;
-    if (previous == null &&
-        DateTime.now().difference(point.capturedAt) >
-            const Duration(seconds: 15)) {
+    if (point.capturedAt.isBefore(startedAt) || !_isRecent(point)) {
       return;
     }
+    _updateLocalPosition(point);
     if (previous != null &&
         point.capturedAt.difference(previous) < const Duration(seconds: 5)) {
+      _report();
       return;
     }
     _firstFixTimer?.cancel();
@@ -166,13 +276,13 @@ class OperatorTracking extends ChangeNotifier {
       _startAttempted = true;
     }
     phase = OperatorPhase.closing;
+    _startedAt = null;
     _blocked = false;
     _firstFixTimer?.cancel();
     _buffer.clear();
     // Capture ends immediately, even while the server confirms closure.
-    final subscription = _locationSubscription;
-    _locationSubscription = null;
-    final cancel = subscription?.cancel();
+    final cancel = _stopCapture();
+    unawaited(_stopPreview());
     _report();
     unawaited(_drain());
     await cancel;
@@ -238,6 +348,10 @@ class OperatorTracking extends ChangeNotifier {
   }
 
   void _locationError(Object failure) {
+    if (_disposed ||
+        (phase != OperatorPhase.locating && phase != OperatorPhase.sending)) {
+      return;
+    }
     if (kDebugMode) {
       debugPrint('Maypi: interrupción del flujo GPS (${failure.runtimeType}).');
     }
@@ -247,7 +361,7 @@ class OperatorTracking extends ChangeNotifier {
   }
 
   void _feedError(Object _) {
-    error = 'No se pudo consultar el recorrido.';
+    error = _routeReadError;
     _report();
   }
 
@@ -257,9 +371,12 @@ class OperatorTracking extends ChangeNotifier {
     _startAttempted = false;
     _blocked = false;
     _routeId = null;
+    _startedAt = null;
     _sequence = 0;
     _lastCapture = null;
     _buffer.clear();
+    if (!_previewVisible) localPosition = null;
+    unawaited(refreshPreview(requestPermission: false));
   }
 
   void _report() {
@@ -270,7 +387,8 @@ class OperatorTracking extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _firstFixTimer?.cancel();
-    unawaited(_locationSubscription?.cancel());
+    unawaited(_stopCapture());
+    unawaited(_stopPreview());
     unawaited(_routeSubscription.cancel());
     unawaited(_connectionSubscription.cancel());
     super.dispose();

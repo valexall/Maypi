@@ -46,7 +46,7 @@ void main() {
     expect(citizenAddressLabel([const Placemark(street: '96GJ+27')]), isNull);
   });
 
-  testWidgets('startup shares the real citizen fix with the demo map', (
+  testWidgets('the map shows the citizen fix without a tracking service', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(412, 915);
@@ -79,7 +79,8 @@ void main() {
     await tester.tap(find.text('En vivo'));
     await tester.pumpAndSettle();
     expect(find.byType(CitizenMarker), findsNothing);
-    expect(find.byType(TruckMarker), findsOneWidget);
+    expect(find.byType(TruckMarker), findsNothing);
+    expect(find.text('Seguimiento no disponible'), findsOneWidget);
 
     firstFix.complete(firstPosition);
     await tester.pumpAndSettle();

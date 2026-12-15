@@ -10,7 +10,7 @@ import '../../map/views/citizen_map_screen.dart';
 import '../../tracking/presentation/citizen_location_access.dart';
 import '../../tracking/presentation/location_prompt.dart';
 import '../../tracking/services/citizen_tracking.dart';
-import 'widgets/sample_route_preview.dart';
+import 'widgets/live_route_preview.dart';
 
 class CitizenHomeScreen extends StatelessWidget {
   const CitizenHomeScreen({super.key, this.operatorBuilder});
@@ -59,7 +59,7 @@ class _HomeScaffoldState extends State<_HomeScaffold> {
           final tracking = TrackingScope.of(context);
           final width = math.min(constraints.maxWidth, 500.0);
           final scale = width / 400;
-          final status = tracking?.status;
+          final status = tracking?.status ?? TrackingStatus.unavailable;
           void openMap() => _openMap(context);
 
           return SingleChildScrollView(
@@ -89,17 +89,10 @@ class _HomeScaffoldState extends State<_HomeScaffold> {
                       Row(
                         children: [
                           Expanded(child: _LocationHeader(scale: scale)),
-                          if (tracking == null ||
-                              status == TrackingStatus.active)
+                          if (status == TrackingStatus.active)
                             const _RouteStatus(),
                         ],
                       ),
-                      if (tracking == null)
-                        Text(
-                          'Datos de demostración',
-                          textAlign: TextAlign.right,
-                          style: _type(10, color: AppColors.muted),
-                        ),
                       if (status == TrackingStatus.error ||
                           status == TrackingStatus.offline)
                         Align(
@@ -116,15 +109,12 @@ class _HomeScaffoldState extends State<_HomeScaffold> {
                         tracking: tracking,
                       ),
                       SizedBox(height: 17 * scale),
-                      if (tracking == null)
-                        SampleRoutePreview(height: 180 * scale, onTap: openMap)
-                      else
-                        LiveRoutePreview(
-                          height: 180 * scale,
-                          route: tracking.route,
-                          status: tracking.status,
-                          onTap: openMap,
-                        ),
+                      LiveRoutePreview(
+                        height: 180 * scale,
+                        route: tracking?.route,
+                        status: status,
+                        onTap: openMap,
+                      ),
                       SizedBox(height: 20 * scale),
                       _Shortcuts(scale: scale),
                     ],
@@ -253,21 +243,9 @@ class _BrandHeader extends StatelessWidget {
           ),
         ),
       ),
-      PopupMenuButton<void>(
-        tooltip: 'Menú',
-        icon: const Icon(Icons.more_vert),
-        itemBuilder: (context) => [
-          PopupMenuItem<void>(
-            onTap: () => _openOperator(context),
-            child: const Text('Modo conductor'),
-          ),
-        ],
-      ),
       Material(
         color: Colors.white,
         shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
-        elevation: 1,
-        shadowColor: const Color(0x20216348),
         child: IconButton(
           tooltip: 'Notificaciones',
           style: IconButton.styleFrom(
@@ -281,25 +259,52 @@ class _BrandHeader extends StatelessWidget {
             'Notificaciones',
             'Todavía no hay notificaciones disponibles en el prototipo.',
           ),
-          icon: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Icon(CupertinoIcons.bell, size: 20 * scale),
-              Positioned(
-                top: -1,
-                right: -2,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.orange,
-                    border: Border.all(color: Colors.white, width: 1.5),
-                  ),
-                  child: SizedBox.square(dimension: 9 * scale),
-                ),
-              ),
-            ],
-          ),
+          icon: Icon(CupertinoIcons.bell, size: 20 * scale),
         ),
+      ),
+      SizedBox(width: 9 * scale),
+      PopupMenuButton<void>(
+        tooltip: 'Menú',
+        style: IconButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.brandGreen,
+          fixedSize: Size.square(math.max(48, 41 * scale)),
+          shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
+        ),
+        icon: const Icon(Icons.more_vert),
+        position: PopupMenuPosition.under,
+        offset: const Offset(0, 9),
+        constraints: const BoxConstraints.tightFor(width: 212),
+        menuPadding: EdgeInsets.zero,
+        color: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        itemBuilder: (context) => [
+          PopupMenuItem<void>(
+            padding: EdgeInsets.zero,
+            onTap: () => _openOperator(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
+              child: Row(
+                children: [
+                  const Icon(
+                    CupertinoIcons.headphones,
+                    color: AppColors.brandGreen,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 11),
+                  Flexible(
+                    child: Text(
+                      'Modo conductor',
+                      style: _type(16, weight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     ],
   );
@@ -418,7 +423,7 @@ class _NextCollection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(25 * scale);
-    final isDemo = tracking == null;
+    final status = tracking?.status ?? TrackingStatus.unavailable;
     return Material(
       color: AppColors.deepGreen,
       borderRadius: radius,
@@ -463,38 +468,20 @@ class _NextCollection extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isDemo ? 'LLEGA EN' : 'SEGUIMIENTO DEL CAMIÓN',
+                                'SEGUIMIENTO DEL CAMIÓN',
                                 style: _type(
                                   12.5 * scale,
                                   color: AppColors.sage,
                                 ),
                               ),
-                              if (isDemo)
-                                Text.rich(
-                                  TextSpan(
-                                    text: '8',
-                                    style: _type(
-                                      33 * scale,
-                                      color: Colors.white,
-                                      weight: FontWeight.w700,
-                                    ),
-                                    children: [
-                                      TextSpan(
-                                        text: ' min',
-                                        style: TextStyle(fontSize: 18 * scale),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else
-                                Text(
-                                  tracking!.status.label,
-                                  style: _type(
-                                    17 * scale,
-                                    color: Colors.white,
-                                    weight: FontWeight.w700,
-                                  ),
+                              Text(
+                                status.label,
+                                style: _type(
+                                  17 * scale,
+                                  color: Colors.white,
+                                  weight: FontWeight.w700,
                                 ),
+                              ),
                             ],
                           ),
                         ),
@@ -515,63 +502,16 @@ class _NextCollection extends StatelessWidget {
                         ),
                       ],
                     ),
-                    SizedBox(height: 22 * scale),
-                    if (isDemo) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: ColoredBox(
-                          color: const Color(0x3BFFFFFF),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: FractionallySizedBox(
-                              widthFactor: 0.65,
-                              child: Container(
-                                height: 8 * scale,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(99),
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      AppColors.yellow,
-                                      AppColors.orange,
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 8 * scale),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'En camino',
-                              style: _type(11.5 * scale, color: AppColors.sage),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              'Cerca de tu cuadra',
-                              textAlign: TextAlign.right,
-                              style: _type(
-                                11.5 * scale,
-                                color: Colors.white,
-                                weight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ] else
+                    if (tracking case final liveTracking?) ...[
+                      SizedBox(height: 22 * scale),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          tracking!.detail,
+                          liveTracking.detail,
                           style: _type(12 * scale, color: AppColors.sage),
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),

@@ -6,6 +6,7 @@ import '../models/active_route.dart';
 import 'route_store.dart';
 
 enum TrackingStatus {
+  unavailable('Seguimiento no disponible'),
   connecting('Conectando'),
   idle('Sin recorrido activo'),
   active('En ruta'),
@@ -63,11 +64,10 @@ class CitizenTracking extends ChangeNotifier {
           ? 'El mapa se actualizará cuando inicie un recorrido.'
           : 'Sin posición disponible.';
     }
-    final source = route?.source == RouteSource.demo ? 'Demostración · ' : '';
     final time = currentAge.inMinutes > 0
         ? '${currentAge.inMinutes} min'
         : '${currentAge.inSeconds} s';
-    return '$sourceÚltima posición hace $time';
+    return 'Última posición hace $time';
   }
 
   Future<void> connect() async {

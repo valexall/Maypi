@@ -57,9 +57,9 @@ void main() {
     expect(find.byType(WelcomeScreen), findsNothing);
     expect(find.byType(CitizenHomeScreen), findsOneWidget);
     expect(find.text('Hola 👋'), findsOneWidget);
-    expect(find.text('Datos de demostración'), findsOneWidget);
-    expect(find.text('8 min'), findsOneWidget);
-    expect(find.text('Ruta activa'), findsOneWidget);
+    expect(find.text('Seguimiento no disponible'), findsWidgets);
+    expect(find.text('8 min'), findsNothing);
+    expect(find.text('Ruta activa'), findsNothing);
 
     await tester.tap(find.text('Horarios').first);
     await tester.pumpAndSettle();
@@ -109,7 +109,7 @@ void main() {
     expect(find.text('Hola 👋'), findsOneWidget);
   });
 
-  testWidgets('the demo menu explains that conductor mode requires Supabase', (
+  testWidgets('the menu explains that conductor mode requires Supabase', (
     tester,
   ) async {
     await tester.pumpWidget(const MaypiApp(entry: CitizenHomeScreen()));

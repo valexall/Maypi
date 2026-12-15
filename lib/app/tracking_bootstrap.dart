@@ -45,6 +45,10 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
       if (widget.mode != 'operator' && widget.mode != 'citizen') {
         throw const FormatException('MAYPI_MODE debe ser citizen u operator.');
       }
+      if (widget.mode == 'citizen' && _url.isEmpty && _publishableKey.isEmpty) {
+        _entry = const CitizenEntry();
+        return;
+      }
       final url = Uri.tryParse(_url);
       if (url == null ||
           url.scheme != 'https' ||

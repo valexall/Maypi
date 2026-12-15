@@ -40,7 +40,7 @@ Future<void> prepareLocation({
       await Geolocator.getLocationAccuracy() ==
           LocationAccuracyStatus.reduced) {
     throw const LocationIssue(
-      'Activa la ubicación precisa para emitir el recorrido.',
+      'Activa la ubicación precisa para mostrar tu posición.',
       LocationAction.appSettings,
     );
   }
@@ -68,7 +68,10 @@ Future<void> prepareOperatorLocation() async {
   }
 }
 
-Stream<RoutePoint> operatorLocationStream() =>
+Future<void> prepareOperatorPreview({required bool requestPermission}) =>
+    prepareLocation(precise: true, requestPermission: requestPermission);
+
+Stream<RoutePoint> operatorLocationStream({bool publishing = true}) =>
     Geolocator.getPositionStream(
           locationSettings: AndroidSettings(
             // The location service must also work without a visible activity
@@ -76,14 +79,16 @@ Stream<RoutePoint> operatorLocationStream() =>
             forceLocationManager: true,
             accuracy: LocationAccuracy.high,
             intervalDuration: Duration(seconds: 5),
-            foregroundNotificationConfig: ForegroundNotificationConfig(
-              notificationTitle: 'Maypi · Recorrido activo',
-              notificationText:
-                  'Tu ubicación se está enviando al mapa ciudadano.',
-              notificationChannelName: 'Seguimiento de Maypi',
-              enableWakeLock: true,
-              setOngoing: true,
-            ),
+            foregroundNotificationConfig: publishing
+                ? ForegroundNotificationConfig(
+                    notificationTitle: 'Maypi · Recorrido activo',
+                    notificationText:
+                        'Maypi puede compartir tu ubicación en el mapa ciudadano.',
+                    notificationChannelName: 'Seguimiento de Maypi',
+                    enableWakeLock: true,
+                    setOngoing: true,
+                  )
+                : null,
           ),
         )
         .where((position) => !position.isMocked)
