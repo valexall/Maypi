@@ -71,7 +71,7 @@ class _OperatorRouteMapState extends State<OperatorRouteMap> {
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.example.maypi',
+              userAgentPackageName: 'com.irissoft.maypi',
             ),
             if (route != null && route.length > 1)
               PolylineLayer(

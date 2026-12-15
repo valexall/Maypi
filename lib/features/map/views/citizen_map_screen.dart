@@ -11,7 +11,9 @@ import '../models/map_defaults.dart';
 import 'widgets/citizen_map_overlays.dart';
 
 class CitizenMapScreen extends StatefulWidget {
-  const CitizenMapScreen({super.key});
+  const CitizenMapScreen({super.key, this.focusTruck = false});
+
+  final bool focusTruck;
 
   @override
   State<CitizenMapScreen> createState() => _CitizenMapScreenState();
@@ -58,8 +60,9 @@ class _CitizenMapScreenState extends State<CitizenMapScreen> {
             child: FlutterMap(
               mapController: _mapController,
               options: MapOptions(
-                initialCenter:
-                    citizen ?? activeRoute?.latest.position ?? abancayMapCenter,
+                initialCenter: widget.focusTruck
+                    ? truck ?? citizen ?? abancayMapCenter
+                    : citizen ?? truck ?? abancayMapCenter,
                 initialZoom: _initialZoom,
                 minZoom: 12,
                 maxZoom: 19,
@@ -71,7 +74,7 @@ class _CitizenMapScreenState extends State<CitizenMapScreen> {
               children: [
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.example.maypi',
+                  userAgentPackageName: 'com.irissoft.maypi',
                 ),
                 PolylineLayer(
                   polylines: [
@@ -153,7 +156,7 @@ class _CitizenMapScreenState extends State<CitizenMapScreen> {
   void _centerOnNewData() {
     if (!mounted || !_mapReady) return;
     final position = _location?.position;
-    if (position != null && !_centeredOnCitizen) {
+    if (!widget.focusTruck && position != null && !_centeredOnCitizen) {
       _centeredOnCitizen = true;
       _mapController.move(position, _initialZoom);
       return;

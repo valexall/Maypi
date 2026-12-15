@@ -1,0 +1,4 @@
+project_id = "maypi"
+
+[functions.maypi-proximity]
+verify_jwt = false

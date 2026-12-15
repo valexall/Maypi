@@ -7,6 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../map/views/citizen_map_screen.dart';
+import '../../proximity/presentation/proximity_screen.dart';
+import '../../proximity/services/proximity_alerts.dart';
 import '../../tracking/presentation/citizen_location_access.dart';
 import '../../tracking/presentation/location_prompt.dart';
 import '../../tracking/services/citizen_tracking.dart';
@@ -254,11 +256,14 @@ class _BrandHeader extends StatelessWidget {
             fixedSize: Size.square(math.max(48, 41 * scale)),
             shape: const CircleBorder(),
           ),
-          onPressed: () => _showInformation(
-            context,
-            'Notificaciones',
-            'Todavía no hay notificaciones disponibles en el prototipo.',
-          ),
+          onPressed: () {
+            final alerts = ProximityScope.of(context);
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ProximityScreen(alerts: alerts),
+              ),
+            );
+          },
           icon: Icon(CupertinoIcons.bell, size: 20 * scale),
         ),
       ),

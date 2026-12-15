@@ -30,6 +30,7 @@ migrate_working_dir/
 .env.*
 !.env.example
 /*.local.json
+/android/app/google-services.json
 /supabase/.branches/
 /supabase/.temp/
 

@@ -1,4 +1,4 @@
-package com.example.maypi
+package com.irissoft.maypi
 
 import android.Manifest
 import android.app.NotificationManager

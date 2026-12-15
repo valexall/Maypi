@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../features/map/views/citizen_map_screen.dart';
 import '../features/operator/presentation/operator_screen.dart';
+import '../features/proximity/services/android_proximity_push.dart';
+import '../features/proximity/services/proximity_alerts.dart';
 import '../features/tracking/services/citizen_tracking.dart';
 import '../features/tracking/services/supabase_route_store.dart';
 import 'app.dart';
@@ -25,6 +28,10 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
   );
 
   CitizenTracking? _tracking;
+  ProximityAlerts? _proximity;
+  late final AppLifecycleListener _lifecycle;
+  final _navigator = GlobalKey<NavigatorState>();
+  bool _openingAlertMap = false;
   Widget? _entry;
   String? _error;
   bool _busy = false;
@@ -32,7 +39,35 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _syncProximity);
     unawaited(_initialize());
+  }
+
+  Future<void> _syncProximity() async {
+    try {
+      await _proximity?.syncRegistration();
+    } catch (_) {
+      // Alerts report setup errors in their settings without blocking the map.
+    }
+  }
+
+  void _openAlertMap() {
+    if (!mounted || _openingAlertMap) return;
+    _openingAlertMap = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final navigator = _navigator.currentState;
+        if (!mounted || navigator == null) return;
+        await navigator.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const CitizenMapScreen(focusTruck: true),
+          ),
+        );
+      } finally {
+        _openingAlertMap = false;
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   Future<void> _initialize() async {
@@ -80,14 +115,26 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
             publishableKey: _publishableKey,
           ),
         );
-        _tracking = CitizenTracking(store, () async {
-          if (auth.currentSession == null) {
+        Future<void>? authenticating;
+        Future<void> signInCitizen() => authenticating ??= (() async {
+          final session = auth.currentSession;
+          if (session == null) {
             await auth.signInAnonymously();
-          } else if (auth.currentSession!.isExpired) {
+          } else if (session.isExpired) {
             await auth.refreshSession();
           }
-        });
+        })().whenComplete(() => authenticating = null);
+        _tracking = CitizenTracking(store, signInCitizen);
+        _proximity = ProximityAlerts(
+          SupabaseProximityZoneStore(app.client, signInCitizen),
+          AndroidProximityPush(
+            onOpenMap: _openAlertMap,
+            onInstallationChanged: (installationId) async =>
+                await _proximity?.refreshInstallation(installationId),
+          ),
+        );
         unawaited(_tracking!.connect());
+        unawaited(_syncProximity());
       }
     } on FormatException catch (error) {
       _error = error.message;
@@ -104,7 +151,10 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
     final tracking = _tracking;
     final entry = _entry;
     if (entry != null) {
-      final app = MaypiApp(entry: entry);
+      Widget app = MaypiApp(entry: entry, navigatorKey: _navigator);
+      if (_proximity case final proximity?) {
+        app = ProximityScope(alerts: proximity, child: app);
+      }
       return tracking == null
           ? app
           : TrackingScope(tracking: tracking, child: app);
@@ -138,6 +188,8 @@ class _TrackingBootstrapState extends State<TrackingBootstrap> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _proximity?.dispose();
     _tracking?.dispose();
     super.dispose();
   }
